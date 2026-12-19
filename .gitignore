@@ -1,0 +1,31 @@
+# 密钥（含 strata api key，公开仓库不推）
+config.json
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 运行数据（任务记录、记忆库、每日日志）
+memory/
+
+# 旧 CowAgent 残留（新架构为纯 Python，不需要这些）
+.github/
+.cow.pid
+node_modules/
+desktop/
+plugins/
+eval/
+docker/
+voice/
+translate/
+mobile/
+
+# 系统/编辑器
+.DS_Store
+.idea/
+.vscode/
+.cursor/
+
+*.log
+nohup.out
+tmp/

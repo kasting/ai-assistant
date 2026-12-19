@@ -1,0 +1,7 @@
+{
+    "model": "qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated",
+    "open_ai_api_key": "sk-strata-...",
+    "open_ai_api_base": "http://127.0.0.1:3000/v1",
+    "max_subagents": 4,
+    "port": 9900
+}
