@@ -15,12 +15,12 @@ function addMsg(cls, who, text){
   return d;
 }
 
-// 实时步骤流（SSE）：协调助理每一步写进对话
+// 实时步骤流（SSE）：协调/分身/监督每一步写进对话
 function connectStream(){
   const es = new EventSource("/api/stream");
   es.onmessage = (ev) => {
     const d = JSON.parse(ev.data);
-    addMsg("ai", "协调助理 " + d.t, d.msg);
+    addMsg("ai", d.who + " " + d.t, d.msg);
   };
   es.onerror = () => { es.close(); setTimeout(connectStream, 2000); };
 }

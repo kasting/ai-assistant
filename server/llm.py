@@ -56,19 +56,24 @@ TOOL_SPECS = [
 ]
 
 
-def run_with_tools(messages, max_steps=8):
-    """带工具循环：模型可请求 list_dir/read_file，执行后回喂，直到给出结论。"""
+def run_with_tools(messages, max_steps=8, on_step=None):
+    """带工具循环：模型可请求 list_dir/read_file，执行后回喂，直到给出结论。
+    on_step(text)：每步动作实时回调，供步骤流推送。"""
     import os
     msgs = list(messages)
-    for _ in range(max_steps):
+    for step in range(1, max_steps + 1):
         msg = _post(msgs, tools=TOOL_SPECS)
         calls = msg.get("tool_calls")
         if not calls:
+            if on_step:
+                on_step("思考完成，准备结论")
             return msg.get("content") or ""
         msgs.append(msg)
         for c in calls:
             fn = c["function"]["name"]
             args = json.loads(c["function"].get("arguments") or "{}")
+            if on_step:
+                on_step("第%d步：调用 %s %s" % (step, fn, args.get("path", "")))
             try:
                 if fn == "list_dir":
                     out = "\n".join(os.listdir(args["path"]))
@@ -79,6 +84,10 @@ def run_with_tools(messages, max_steps=8):
                     out = "unknown tool"
             except Exception as e:
                 out = "error: %s" % e
+            if on_step:
+                on_step("第%d步：%s 返回 %d 字符" % (step, fn, len(out)))
             msgs.append({"role": "tool", "tool_call_id": c["id"],
                          "content": out})
+    if on_step:
+        on_step("达到 %d 步上限，未得出结论" % max_steps)
     return "(达到步数上限，未得出结论)"

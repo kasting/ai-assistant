@@ -37,11 +37,11 @@ class Assistant:
         self._steps = []           # 步骤队列 [(time, text)]，供前端流式读取
         self._step_seq = 0
 
-    def step(self, text):
+    def step(self, text, who="协调助理"):
         """写一条步骤，进队列供 /api/stream 实时推送。"""
         with self.lock:
             self._step_seq += 1
-            self._steps.append((self._step_seq,
+            self._steps.append((self._step_seq, who,
                                 datetime.datetime.now().strftime("%H:%M:%S"), text))
 
     def steps_since(self, seq):
@@ -103,7 +103,9 @@ class Assistant:
         memory.record_task(task.name, task.goal, self._summarize(task), "完成")
         memory.record_daily("任务完成：%s" % task.name)
         self.step("⑤ 落盘：结论写入 memory/tasks.md")
+        report = self.supervisor_report()
         self._log_supervisor("任务 %s 状态：%s" % (task.name, task.status))
+        self.step("监督汇报（四段）：\n" + report, who="监督助理")
 
     def _run_sub(self, task, idx, total):
         name = "分身%d/%d" % (idx + 1, total)
@@ -117,17 +119,19 @@ class Assistant:
             name = "分身%d/%d(%s)" % (idx + 1, total, persona_name)
         else:
             messages = [{"role": "user", "content": "你是任务分身，负责子任务。任务总目标：%s\n当前子任务序号 %d/%d，请给出你这部分的结论。" % (task.goal, idx + 1, total)}]
-        self.step("③ 派发：%s 开始执行" % name)
+        self.step("③ 派发：%s 开始执行" % name, who=name)
         try:
-            out = llm.run_with_tools(messages)
+            def on_step(txt):
+                self.step(txt, who=name)
+            out = llm.run_with_tools(messages, on_step=on_step)
             with self.lock:
                 task.results.append((name, out))
-            self.step("③ 完成：%s" % name)
+            self.step("③ 完成：%s" % name, who=name)
             self._log_supervisor("%s 完成" % name)
         except Exception as e:
             with self.lock:
                 task.errors.append("%s: %s" % (name, e))
-            self.step("③ 失败：%s（%s）" % (name, e))
+            self.step("③ 失败：%s（%s）" % (name, e), who=name)
             self._log_supervisor("%s 失败：%s" % (name, e))
 
     def _summarize(self, task):

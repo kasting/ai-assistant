@@ -78,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, json.dumps({"error": "not found"}))
 
     def _stream(self):
-        """SSE：实时推送协调助理步骤。"""
+        """SSE：实时推送助理步骤（协调/分身/监督）。"""
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache")
@@ -90,7 +90,9 @@ class Handler(BaseHTTPRequestHandler):
                 if new:
                     for s in new:
                         seq = s[0]
-                        payload = json.dumps({"t": s[1], "msg": s[2]}, ensure_ascii=False)
+                        payload = json.dumps(
+                            {"who": s[1], "t": s[2], "msg": s[3]},
+                            ensure_ascii=False)
                         self.wfile.write(("data: %s\n\n" % payload).encode("utf-8"))
                     self.wfile.flush()
                 else:
