@@ -2,6 +2,7 @@
 """双助理引擎：协调助理（接单/拆解/分身≤4/汇总）+ 监督助理（跟踪/汇报）。
 分身用线程并行，监督实时记录状态。"""
 import datetime
+import re
 import threading
 
 import llm
@@ -69,8 +70,12 @@ class Assistant:
         return llm.chat(messages)
 
     def _looks_like_task(self, text):
-        kw = ["帮我", "整理", "分析", "写一份", "做个", "查一下", "统计", "生成", "研究"]
-        return any(k in text for k in kw)
+        kw = ["帮我", "整理", "分析", "写一份", "做个", "查一下", "统计", "生成", "研究",
+              "看一下", "看看", "评估", "总结", "干什么", "怎么处理", "怎么办", "排查"]
+        if any(k in text for k in kw):
+            return True
+        # 消息里带路径（D:/ E:/ C:/ 或 ./）也按任务走，交给分身
+        return bool(re.search(r"[A-Za-z]:[/\\]|\./", text))
 
     def _task_name(self, text):
         return text[:20].replace("\n", " ").strip()
