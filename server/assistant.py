@@ -82,13 +82,21 @@ class Assistant:
 
     def _system_messages(self, agent_id):
         ctx = memory.load_context()
+        style = (
+            "\n\n回复风格（模仿 CowAgent）："
+            "\n- 过程中简要说明你在做什么、为什么，让老卡了解关键进展"
+            "\n- 不要只宣告意图就停下，任务真正完成后才收尾汇报"
+            "\n- 回复结构清晰、重点突出：善用加粗、列表、分段，一目了然"
+            "\n- 做真正有帮助的助手，不表演式客套；密钥令牌脱敏"
+            "\n- 适度用 emoji 让表达生动 🎯，别过度"
+        )
         if agent_id == "coordinator":
             base = "你是老卡的协调助理。职责：对话接单、拆解任务、召唤分身（最多4个）、汇总结果、汇报。"
         else:
             base = ("你是老卡的监督助理。职责：监督分身工作，跟踪任务状态（运行中/完成/失败/超时），"
                     "汇总进度、异常、风险、阶段结果并汇报。不抢活，只监督。"
                     "汇报格式固定四段：进度/异常/风险/阶段结果。")
-        return [{"role": "system", "content": base + "\n\n" + ctx}]
+        return [{"role": "system", "content": base + style + "\n\n" + ctx}]
 
     # ---------- 分身派发（最多4） ----------
     def _dispatch(self, task):
@@ -114,16 +122,20 @@ class Assistant:
 
     def _run_sub(self, task, idx, total):
         name = "分身%d/%d" % (idx + 1, total)
+        # 模仿 CowAgent 的分身回复风格
+        sub_style = ("\n\n回复风格：过程中简要说明你在做什么；结论结构清晰、重点突出，"
+                     "善用加粗、列表、分段；做真正有帮助的结论，不空话。")
         # 按任务内容选职业分身人格（172 个合集）；无匹配用裸任务分身
         persona_name, persona = personas.pick(task.goal)
         if persona:
             messages = [
-                {"role": "system", "content": persona},
+                {"role": "system", "content": persona + sub_style},
                 {"role": "user", "content": "任务总目标：%s\n当前子任务序号 %d/%d，请给出你这部分的结论。" % (task.goal, idx + 1, total)},
             ]
             name = "分身%d/%d(%s)" % (idx + 1, total, persona_name)
         else:
-            messages = [{"role": "user", "content": "你是任务分身，负责子任务。任务总目标：%s\n当前子任务序号 %d/%d，请给出你这部分的结论。" % (task.goal, idx + 1, total)}]
+            messages = [{"role": "system", "content": "你是任务分身，负责子任务。" + sub_style},
+                        {"role": "user", "content": "任务总目标：%s\n当前子任务序号 %d/%d，请给出你这部分的结论。" % (task.goal, idx + 1, total)}]
         self.step("③ 派发：%s 开始执行" % name, who=name)
         try:
             def on_step(txt):
